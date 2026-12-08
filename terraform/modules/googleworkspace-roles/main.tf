@@ -1,4 +1,6 @@
-data "googleworkspace_privileges" "privileges" {}
+data "googleworkspace_privileges" "privileges" {
+  count = var.use_static_privileges ? 0 : 1
+}
 
 locals {
   required_role_privileges = [
@@ -57,8 +59,20 @@ locals {
     // Admin API privileges -> Groups -> Read
     "GROUPS_RETRIEVE",
   ]
+  // both branches are mapped to the same object type, which conditional expressions require
+  available_privileges = var.use_static_privileges ? [
+    for privilege in local.static_priveleges.items : {
+      service_id     = privilege.serviceId
+      privilege_name = privilege.privilegeName
+    }
+    ] : [
+    for privilege in data.googleworkspace_privileges.privileges[0].items : {
+      service_id     = privilege.service_id
+      privilege_name = privilege.privilege_name
+    }
+  ]
   role_privileges = [
-    for privilege in data.googleworkspace_privileges.privileges.items : privilege
+    for privilege in local.available_privileges : privilege
     if contains(local.required_role_privileges, privilege.privilege_name)
   ]
 }
